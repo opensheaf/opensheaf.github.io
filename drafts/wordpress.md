@@ -16,8 +16,10 @@ An archive is a folder of plain files served over HTTP (section 3 of the
 [specification](../opensheaf-specification-0.2.md)). Today an author keeps
 one with `osheaf` and usually git, or, without either, with the
 [archive template](https://github.com/opensheaf/archive-template) on GitHub
-and the [Manager](https://manager.opensheaf.org/) in the browser (the
-[deployment paper](deployment.md), section 8). Both routes assume GitHub.
+and the [Manager](https://manager.opensheaf.org/) in the browser (its
+[README](https://github.com/opensheaf/manager#readme); the
+[deployment paper](deployment.md), section 8, describes such a tool in
+general). Both routes assume GitHub.
 
 A researcher who already has a WordPress site has a web server, a domain,
 an administration they know, and often a list of publications kept by hand.
@@ -44,7 +46,8 @@ archives, is left for later (section 8).
 
 ## 3. What the specification asks of a host
 
-From section 3 of the specification, section 15.3 and appendix A.3:
+From the specification (sections 3, 3.1, 4.4, 15.3, 15.4 and appendix A.3),
+and, where marked, from the deployment paper:
 
 - **Fixed paths under one base URL.** `opensheaf.json`, its pages, the
   storage root (`ocfl/`), the indexes and, under the website profile, the
@@ -57,11 +60,15 @@ From section 3 of the specification, section 15.3 and appendix A.3:
   endings or character sets, no compression that changes the bytes after
   decoding.
 - **HTTPS** and **cross-origin reads** (`Access-Control-Allow-Origin: *`),
-  both SHOULD.
-- **Whole versions.** A version appears only once all its files are
-  served, in the order of the deployment paper (section 3): contents, the
-  version's inventory and its checksum, the object's inventory and its
-  checksum, then pages and indexes, and the discovery document last.
+  both SHOULD; the design of section 5.2 needs HTTPS in any case, since
+  WordPress accepts application passwords only over it.
+- **Whole versions** (not in the specification; the deployment paper,
+  section 3). A version appears only once all its files are served, in this
+  order: contents, the version's inventory and its checksum, its signature
+  files (in the object's witness folder, section 7.2), the object's
+  inventory and its checksum, then pages and indexes, and the discovery
+  document last. Files are removed (a takedown, a draft deleted) only once
+  the new discovery document is in place.
 - **Scripts kept apart** (section 15.3). The storage root SHOULD be served
   so that its files run no scripts in the origin of the presentation files:
   from another origin, or with `Content-Security-Policy: sandbox`. A host
@@ -73,8 +80,9 @@ From section 3 of the specification, section 15.3 and appendix A.3:
   token, in any file the archive holds.
 - **Landing pages** (appendix A.3), when the archive declares the website
   profile: one page for each line of an owner the archive hosts that has a
-  signed version, at an address that every version records as `url`
-  (section 4.4) and that therefore never changes, with Signposting, a
+  signed version, at an address built from its name, which never changes,
+  and which versions with a DOI record as `url` (section 4.4), with
+  Signposting, a
   schema.org JSON-LD record and the `citation_*` tags read by Google
   Scholar; presentation files are generated from the storage root, never
   edited by hand, and regenerated after every change; the archive's Atom
@@ -88,8 +96,8 @@ From section 3 of the specification, section 15.3 and appendix A.3:
 The Media Library cannot hold an archive. It renames uploads:
 `sanitize_file_name` removes `%` and `=`, among other characters, and every
 archive holds the OCFL markers `0=ocfl_1.1` and `0=ocfl_object_1.1`, while in
-the hashed layout every object's folder name holds `%3a`
-(`sheaf%3a<name>%3a<owner>`, section 3.2). It also refuses `.json` by
+the hashed layout every object's folder name holds `%3a` (`sheaf%3a...`,
+section 3.2). It also refuses `.json` by
 default, puts files in dated folders, and makes `-scaled` copies of large
 images. The plugin keeps the archive in a folder of its own, with the names
 and bytes the tools give. Files already in the Media Library can still be
@@ -106,7 +114,8 @@ optimisation plugins (WP Rocket, Autoptimize, Jetpack Boost, LiteSpeed
 Cache), which buffer and rewrite output, and CDNs. On Cloudflare, Polish
 recompresses images and strips their metadata (which changes the bytes of
 figures in the storage root), Rocket Loader and e-mail obfuscation rewrite
-HTML, and APO caches pages at the edge, and may keep an old
+HTML, and APO caches HTML at the edge, the static landing pages included,
+and may serve old ones; a "Cache Everything" rule would also keep an old
 `opensheaf.json`. The plugin excludes the archive's paths from them where
 they offer a way, detects the common ones and warns, and checks its own
 deployment (section 6.6).
@@ -149,11 +158,14 @@ configuration. Three designs follow:
    files that are not on disk reach WordPress. Many nginx configurations,
    the one in WordPress's own documentation included, answer some requests
    themselves (static extensions such as `.png` or `.js` with no fallback to
-   WordPress, dotfiles refused, `.php` given to PHP only if the file
-   exists): there files of the archive with those names never reach the
-   handler, and the configuration needs a change, which the self-check
-   detects. Hosts that confine PHP with `open_basedir` may forbid a folder
-   outside the web root.
+   WordPress, dotfiles refused, `.php` given to PHP-FPM whether the file
+   exists or not): there files of the archive with those names never reach
+   the handler, and the configuration needs a change, which the self-check
+   detects. On Apache, requests reach WordPress only with permalinks other
+   than plain, since WordPress writes no rewrite rules otherwise, and
+   Apache's default configuration refuses names starting with `.ht` before
+   any rewrite. Hosts that confine PHP with `open_basedir` may forbid a
+   folder outside the web root.
 3. **On a subdomain** (`papers.example.org`), the whole archive, since
    `storageRoot` is a relative path below the archive (section 3.1).
    WordPress's cookies are bound to their host by default, so the logins
@@ -166,6 +178,15 @@ The second is the default proposed here, the first an option where the
 self-check confirms that it is safe, and the third a choice for those who
 can create a subdomain.
 
+The same holds for the presentation files. The templates of the tools give
+landing pages inline scripts, and load MathJax from a CDN; served in the
+site's origin, those scripts would run beside the administrator's cookies,
+so that whoever controls a template, the CDN or the writing of the archive
+could act as the administrator. The handler serves the presentation files
+with `Content-Security-Policy: sandbox allow-scripts`, without
+`allow-same-origin`: their scripts run, in an origin of their own, cut off
+from the site's cookies and storage.
+
 ### 4.5 The handler as an HTTP server
 
 Serving through PHP, the handler takes on what a web server does for static
@@ -174,9 +195,12 @@ files:
 - `HEAD`, and `Range` requests, which browsers' PDF viewers use on large
   files.
 - `ETag` or `Last-Modified`, and `Cache-Control`: long and `immutable` for
-  files inside version folders, which never change; short for
+  files inside the version folders of sealed objects, never for drafts,
+  which may be rewritten or deleted (section 10.1); short for
   `opensheaf.json`, the objects' root inventories and the presentation
-  files (the deployment paper, section 3, "Caches").
+  files (the deployment paper, section 3, "Caches"). A takedown (section
+  13.2) deletes files that caches and CDNs may still hold, and is followed
+  by a purge where the CDN offers one.
 - The Signposting `Link` headers that appendix A.3 asks for "where the host
   allows", which a static host often cannot send and the handler can.
 
@@ -189,8 +213,11 @@ files:
   self-check reports it.
 - **Writing.** `WP_Filesystem` writes through FTP or SSH on hosts where
   PHP's files belong to another user; it then needs credentials that a
-  request cannot ask for, and its moves are not atomic. The plugin requires
-  direct access to the file system.
+  request cannot ask for. The plugin requires direct access to the file
+  system. Even then `WP_Filesystem::move` deletes the destination before
+  renaming onto it, which leaves a moment with no `opensheaf.json`; the
+  plugin calls PHP's `rename()` itself, and explains why to the reviewers
+  of the plugin directory, whose checks warn about it.
 - **Uploads.** Shared hosting often caps a request at 2 to 64 MB
   (`upload_max_filesize`, `post_max_size`); the sources of a paper can be
   larger. Uploads are sent in chunks and put together on the server.
@@ -204,8 +231,9 @@ files:
 - **Multisite.** Each site of a network has its own archive.
 - **Backups and moves.** The archive is a folder: whatever backs up the
   site's files backs it up, and a move of the site moves it. Its base URL
-  may change (section 3), but the landing page addresses, which every
-  version records as `url` (section 4.4, appendix A.3), never do: a site
+  may change (section 3), but the landing page addresses, which never
+  change (appendix A.3) and which versions with a DOI record as `url`
+  (section 4.4), do not: a site
   moving to another domain leaves them broken unless the old domain
   redirects to the new one.
 
@@ -219,7 +247,7 @@ Each version is signed with `threshold` distinct current keys of its owner
 | | Signing in PHP, on the server | Signing in the browser, as the Manager does |
 |---|---|---|
 | Cryptography | Where PHP has ext/sodium (bundled since 7.2): Ed25519 and Argon2id, with SHA-512 from `hash()`; WordPress's fallback, sodium_compat, gives Ed25519 but not Argon2id | Available: opensheaf-js does all of it |
-| The owner's current keys | On a WordPress server; a compromised site has them, and the owner's rotation keys must expose them in a new version of the key log (section 6.3) | Never on the server |
+| The owner's current keys | On a WordPress server; a compromised site has them, and the owner must expose them in a new version of its key log, signed by its rotation keys, or end (section 6.3) | Never on the server |
 | What has to be written | A third implementation of the format: inventories, the exact bytes of every JSON file, key logs, signatures, collections, branches, landing pages, verification | A storage backend for opensheaf-js, beside the GitHub and disk storages it has |
 | Agreement with `osheaf` | To be established and kept, test by test | Already tested: opensheaf-js is compared with opensheaf-py file for file |
 
@@ -227,8 +255,9 @@ The JavaScript port needed several audits before it agreed with
 opensheaf-py on every finding; a PHP port would start that work again and
 keep it going with every change of the draft. Signing in the browser avoids
 it, and keeps the private keys off a server that is attacked daily. This
-paper proposes it: the PHP side of the plugin never reads, writes or
-interprets the format; it stores and serves files.
+paper proposes it: the PHP side of the plugin signs nothing and computes
+nothing of the format; it stores files, applies them in the order it is
+given, and serves them with the headers it is given (section 6.2).
 
 A site whose author wants unattended operations (a collection updated every
 night) would need keys on the server. That is left open (section 10); if it
@@ -249,20 +278,49 @@ sign-in service and may open the passkey's popup.
 
 Two ways follow:
 
-- **The Manager, on its own origin, writing to the site.** The plugin
-  offers the storage routes of section 6.2 to the Manager's origin only
-  (cross-origin requests allowed for it alone), authenticated with a
-  WordPress application password (core since 5.6) that the person gives
-  the Manager and can revoke. The keys are unlocked in the Manager, as
-  today. The plugin ships no JavaScript of the format.
+- **The Manager, on its own origin, writing to the site.** The plugin's
+  storage routes (section 6.2) answer cross-origin requests from the
+  Manager's origin, authenticated with a WordPress application password
+  (core since 5.6). The keys are unlocked in the Manager, as today, and
+  the plugin ships no writer of the format.
 - **A page in `wp-admin`.** The plugin ships the Manager's code. The page
   loads no other script (a strict `Content-Security-Policy` of its own) and
   refuses every frame, same origin included (`frame-ancestors 'none'`;
   WordPress itself sends only `SAMEORIGIN`). It stays exposed to a
   compromised server, and needs routes to the keys of its own (below).
 
-This paper proposes the first: it keeps the Manager's security model, and
-leaves the plugin small.
+This paper proposes the first: it keeps the keys in the Manager's origin,
+and leaves the plugin small. It gives the Manager a new secret, and the
+password needs care:
+
+- **It is not scoped.** An application password carries every capability
+  of its user, on every REST route and over XML-RPC. It belongs to a user
+  made for the Manager, whose role has only `opensheaf_manage`, and the
+  plugin accepts application passwords only on its own routes (checking
+  `rest_get_authenticated_app_password()` in `rest_authentication_errors`).
+  Even so it can write the archive, its presentation files included, which
+  is why those are sandboxed (section 4.4).
+- **CORS protects nothing here.** WordPress already answers every REST
+  route for any origin, with credentials; the plugin answers its routes for
+  the Manager's origin, but the password, not CORS, is what protects them,
+  since it works from any client outside a browser.
+- **Getting it.** The Manager asks for it through WordPress's own flow
+  (`wp-admin/authorize-application.php`, with the Manager's address as
+  `success_url`), which returns the user's login and the password in the
+  query string; the Manager takes them out of its address at once.
+- **Keeping it.** As the GitHub token now: in the tab's `sessionStorage`
+  at most, never in the browser's lasting storage, and forgotten at
+  sign-out, when the Manager also revokes it
+  (`DELETE /wp/v2/users/me/application-passwords/<uuid>`), so that
+  passwords do not pile up; application passwords never expire.
+- **Where it fails.** Application passwords need HTTPS; some security
+  plugins, Wordfence among them, turn them off by default; and some
+  PHP-FPM or CGI hosts drop the `Authorization` header. The self-check
+  tests the last (section 6.6).
+
+A compromised Manager origin could then also write the site's archive, as
+it can already sign for the owners whose keys are unlocked in it; the
+role and the sandbox keep it from the rest of the site.
 
 ### 5.3 How the keys are reached
 
@@ -270,7 +328,9 @@ The Manager's routes to the keys do not reach a page on another origin as
 they stand. Its key wallets are private GitHub repositories, read with a
 token that the sign-in service gives only to the origins on its list; the
 passkey popup of `unlock.opensheaf.org` answers `manager.opensheaf.org`
-only (`POPUP_OPENERS` of `opensheaf/unlock`). With the first way of section
+only (`POPUP_OPENERS` of `opensheaf/unlock`). A page elsewhere reaches a
+wallet only if the person gives it a personal access token that can read
+the wallet, and the passphrase of the keys. With the first way of section
 5.2 nothing changes. With the second, the plugin needs a wallet stored
 elsewhere (a file the person keeps, or the site itself, encrypted) and an
 unlock of its own, or an unlock that accepts any opener, which would change
@@ -296,8 +356,11 @@ the plugin free of GitHub entirely (section 10).
 - `GET` the list of files with their sizes and a revision of the archive
   (a counter, or a digest of the list), and `GET` a file's bytes.
 - `POST` an operation: the files to add or replace, the files to remove,
-  and the revision it was computed on. Large files arrive first through a
-  chunked upload route and are referred to by the operation.
+  the order in which to apply them (computed by `WordPressStorage`, as
+  section 3 gives it), the headers to send with given files (the
+  Signposting `Link` headers of landing pages, the caching of version
+  folders), and the revision it was computed on. Large files arrive first
+  through a chunked upload route and are referred to by the operation.
 - Every route requires a capability of its own (`opensheaf_manage`), and
   either an application password (from the Manager) or WordPress's REST
   nonce (from `wp-admin`). Paths are checked as sections 4.1 and 15.2 ask
@@ -310,12 +373,18 @@ The plugin writes the files of an operation into a staging folder beside
 the archive, on the same file system so that a rename is atomic. It takes a
 lock, checks that the revision has not moved (otherwise it refuses, and the
 page carries the operation out again on the new state, as the Manager does
-when a branch has moved), and moves the files into place in the order of
-section 3: contents, the version's inventory and its checksum, the object's
-inventory and its checksum, pages and indexes, and `opensheaf.json` last.
-The object's inventory and its checksum file are two renames, so a reader
-may see them disagree for an instant; it reads again, as after any change of
-a remote copy. The lock is released at the end, or when it expires.
+when a branch has moved), and moves the files into place in the order the
+operation gives (section 3), a new version folder by one rename of the
+folder; files to remove go last. The object's inventory and its checksum
+file are two renames, so a reader may see them disagree for an instant; it
+reads again, as after any change of a remote copy.
+
+The staging folder keeps a journal of the operation: what is staged, what
+has been moved. If PHP is stopped half-way (its time limit, a crash), the
+next request, or the expiry of the lock, finishes the moves from the
+journal before anything else, so that the archive is never left with a
+version folder its inventory does not list, or a version without its
+signature files. The lock is released at the end.
 
 ### 6.4 Keys
 
@@ -334,13 +403,15 @@ downloaded copy, or by a scheduled workflow elsewhere.
 ### 6.6 The self-check
 
 A page of the administration fetches files of the archive back from its
-public URL, as an anonymous reader would, and compares bytes and headers:
-byte for byte; `Content-Security-Policy: sandbox` and `nosniff` on the
-storage root; cross-origin reads; test files named `x.php`, `x.png`, `x.js`
-and `.x` served as their bytes, nothing run; a name with `%` reached as
-`%25`; `Range`, `HEAD` and the caching headers; names differing only in
-case kept apart. It names any plugin, CDN or server rule that changed
-something.
+public URL, as an anonymous reader would (with `credentials: 'omit'`, since
+caching plugins and CDNs pass logged-in requests by), and compares bytes
+and headers: byte for byte; `Content-Security-Policy: sandbox` and
+`nosniff` on the storage root, and `sandbox allow-scripts` on the
+presentation files; cross-origin reads; test files named `x.php`, `x.png`,
+`x.js`, `.x` and `.htx` served as their bytes, nothing run; a name with `%`
+reached as `%25`; `Range`, `HEAD` and the caching headers; names differing
+only in case kept apart; and an `Authorization` header reaching PHP. It
+names any plugin, CDN or server rule that changed something.
 
 ## 7. Presenting and announcing
 
@@ -376,7 +447,8 @@ Blocks are presentation in the site's origin, showing what other archives
 hold: titles and abstracts are shown as text, never as HTML, and
 mathematics with a renderer that runs no scripts of the archive's (section
 15.2). They read other archives from the browser, and so need those
-archives to allow cross-origin reads, which section 3 recommends.
+archives to allow cross-origin reads, which section 3 recommends. They ship
+the reader of opensheaf-js (resolution and verification), not its writer.
 
 ### 7.3 Announcements
 
@@ -384,8 +456,9 @@ The archive's Atom feed of new versions (`feed`, section 3.1, appendix A.3)
 is part of the archive, written with its presentation files; the plugin
 links it from the site. Optionally, each new version also becomes a post,
 with its title, its version, its `sheaf:` URI and a link to its landing
-page, which the site's RSS feed and, with the ActivityPub plugin, the
-fediverse carry. This is the announcement of new versions that the
+page, made by the Manager through WordPress's own route for posts, which
+the site's RSS feed and, with the ActivityPub plugin, the fediverse
+carry. This is the announcement of new versions that the
 [Matrix paper](matrix.md) (section 6.1) discusses for another channel.
 
 ## 8. Later: mirrors
@@ -425,6 +498,13 @@ tools, or by `osheaf` elsewhere, avoids it.
 8. **Encoding and file systems.** A name with `%253a` behind the host's
    firewall; a host where `WP_Filesystem` is not direct; a host that folds
    case.
+9. **Application passwords.** The authorisation flow from the Manager,
+   revocation at sign-out, a host that drops `Authorization`, and a site
+   with Wordfence.
+10. **Interrupted writes.** PHP stopped at each step of a move; the next
+    request finishes the operation from the journal.
+11. **Sandboxed landing pages.** The templates' scripts and MathJax under
+    `sandbox allow-scripts`, in Chrome, Firefox and Safari.
 
 ## 10. Open questions
 
