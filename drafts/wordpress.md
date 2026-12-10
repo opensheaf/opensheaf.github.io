@@ -1,6 +1,6 @@
 # A WordPress plugin for OpenSheaf
 
-*Working paper, draft of 9 December 2026. Non-normative: ideas and
+*Working paper, draft of 10 December 2026. Non-normative: ideas and
 positions, not decisions. Many researchers, groups and small societies
 already run a WordPress site. This paper asks what a WordPress plugin can do
 for OpenSheaf: host an archive on the site, write it, present papers and
@@ -8,7 +8,8 @@ collections in the site's theme, and announce new versions. It sets out what
 the specification and WordPress each impose, where keys and signing should
 live (in the browser, and not in the origin of the site's administration), a
 design that reuses the JavaScript tools instead of writing a third
-implementation in PHP, phases, experiments and open questions.*
+implementation in PHP, phases, experiments, and the decisions taken on its
+open questions.*
 
 ## 1. The question
 
@@ -260,9 +261,8 @@ nothing of the format; it stores files, applies them in the order it is
 given, and serves them with the headers it is given (section 6.2).
 
 A site whose author wants unattended operations (a collection updated every
-night) would need keys on the server. That is left open (section 10); if it
-is ever offered, it should be for a separate owner, such as a site's
-reading list, never the author's own papers.
+night) would need keys on the server. The plugin will not offer it
+(section 10): no private key is ever kept on the server, for any owner.
 
 ### 5.2 Which origin the signing page runs in
 
@@ -335,7 +335,9 @@ the wallet, and the passphrase of the keys. With the first way of section
 elsewhere (a file the person keeps, or the site itself, encrypted) and an
 unlock of its own, or an unlock that accepts any opener, which would change
 its security model. Either way, a wallet that needs no GitHub is what makes
-the plugin free of GitHub entirely (section 10).
+the plugin free of GitHub entirely. Both kinds of wallet are to be offered,
+the person choosing (section 10); the Manager remains the only page that
+unlocks keys.
 
 ## 6. A design
 
@@ -434,7 +436,8 @@ Two ways to give the landing pages of appendix A.3:
 
 Static pages come first. Whether pages rendered by a CMS from the storage
 root are presentation files in the sense of appendix A.3 is a question for
-the specification (section 10).
+the specification, open in issue
+[#81](https://github.com/opensheaf/opensheaf.github.io/issues/81).
 
 ### 7.2 Blocks
 
@@ -506,30 +509,35 @@ tools, or by `osheaf` elsewhere, avoids it.
 11. **Sandboxed landing pages.** The templates' scripts and MathJax under
     `sandbox allow-scripts`, in Chrome, Firefox and Safari.
 
-## 10. Open questions
+## 10. Decisions
 
-1. **For whom.** Individual researchers first, or also groups, journals and
-   institutions (several owners, multisite, accepted copies)?
-2. **Where the signing page runs.** The Manager on its own origin writing
-   to the site, as proposed, or a page in `wp-admin` with a strict policy
-   (section 5.2)?
-3. **Keys without GitHub.** A key wallet kept as a file by the person, or
-   on the site, encrypted; and an unlock for pages other than the Manager,
-   or not (section 5.3)?
-4. **Keys on the server.** Never, or as an option for a separate owner
-   (section 5.1)?
-5. **Serving.** Through the plugin's handler by default, as proposed, from
-   the web root where the host allows it, or on a subdomain (section 4.4)?
-6. **Landing pages.** Static pages first, as proposed; and should appendix
-   A.3 say whether pages rendered by a CMS from the storage root are
-   presentation files in its sense? If so, it is a question for an issue.
-7. **Distribution.** The WordPress plugin directory, or GitHub only? The
-   directory accepts code under a licence compatible with the GPL
-   (opensheaf-js is under GPL-3.0-or-later), requires bundled JavaScript to
-   come with its source or a link to it, forbids code loaded from
-   elsewhere, and forbids contacting other servers without the user's
-   consent, so the services the plugin uses (the Manager, other archives
-   read by blocks) are documented and agreed to.
-8. **Other CMSs.** The same design (a storage backend for opensheaf-js and
-   a thin server side) would fit Drupal, Grav or Ghost; is WordPress the
-   right first one?
+The open questions of the first drafts were decided on 10 December 2026.
+
+1. **For whom.** Individual researchers first: one owner per site. Groups,
+   journals and institutions (several owners, multisite, accepted copies)
+   come later.
+2. **Where the signing page runs.** In the Manager, on its own origin,
+   writing to the site through the plugin's routes (section 5.2); not in
+   `wp-admin`.
+3. **Keys without GitHub.** Both kinds of wallet, the person choosing: a
+   file the person keeps, or the site itself, encrypted. Keys are unlocked
+   in the Manager only (section 5.3).
+4. **Keys on the server.** Never, for any owner (section 5.1).
+5. **Serving.** Through the plugin's handler by default; from the web root
+   or a subdomain where the person can configure it (section 4.4).
+6. **Landing pages.** Static pages written into the archive first (section
+   7.1). Whether pages rendered by a CMS are presentation files in the sense
+   of appendix A.3 is open in issue
+   [#81](https://github.com/opensheaf/opensheaf.github.io/issues/81).
+7. **Distribution.** On GitHub while the design settles; submitted to the
+   WordPress plugin directory once it is stable, following its rules (a
+   licence compatible with the GPL, the sources of bundled JavaScript, no
+   code loaded from elsewhere, and the services it contacts documented and
+   agreed to).
+8. **Other CMSs.** WordPress first. The storage backend of opensheaf-js is
+   kept generic, so that Drupal, Grav or Ghost can follow.
+
+An encrypted wallet on the site (decision 3) leaves its ciphertext to anyone
+who takes over the site, who can then try passphrases offline; the wallet's key
+derivation and the passphrase are what protect it, and the Manager should
+say so when the person chooses it.
