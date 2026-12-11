@@ -179,6 +179,19 @@ The second is the default proposed here, the first an option where the
 self-check confirms that it is safe, and the third a choice for those who
 can create a subdomain.
 
+Outside the web root is not always where it seems: on shared hosting a
+second domain often lives inside the main site's folder
+(`public_html/addon.example/`), so that a folder next to WordPress's is in
+the main site's web root. The plugin therefore has no default data folder
+(the administrator chooses one, which the plugin looks for over HTTP at
+the addresses where the site would serve it), and stores every file under
+a name that never runs: on the disk, each segment of a path has its dots
+written `~2e` and its tildes `~7e`, so that `run.php` is `run~2ephp` and
+`.htaccess` is `~2ehtaccess`, with no extension for a server to act on.
+The encoding is reversible and needs no index; a file on the disk under
+another name is not part of the archive (decided in
+[#83](https://github.com/opensheaf/opensheaf.github.io/issues/83)).
+
 The same holds for the presentation files. The templates of the tools give
 landing pages inline scripts, and load MathJax from a CDN; served in the
 site's origin, those scripts would run beside the administrator's cookies,
@@ -207,11 +220,16 @@ files:
 
 ### 4.6 Files and the file system
 
-- **Names.** Logical paths follow section 4.1. The host's file system must
-  keep names that differ only in case apart, and accept every character a
+- **Names.** Logical paths follow section 4.1, stored under the names of
+  section 4.4. The host's file system should accept every character a
   name may hold; Windows hosts forbid `: * ? " < > |` and fold case, and
-  macOS folds case by default. The plugin refuses such a host, or the
-  self-check reports it.
+  macOS folds case by default. Where the file system folds case or
+  Unicode normalisation, the plugin keeps names apart itself: a name of an
+  operation that the disk holds under another is refused, and a file is
+  served under its own name only. Such a host is accepted (decided in
+  [#83](https://github.com/opensheaf/opensheaf.github.io/issues/83)): an
+  archive copied from it to one that does not fold case is the same; one
+  copied the other way may not fit, which the copy reports.
 - **Writing.** `WP_Filesystem` writes through FTP or SSH on hosts where
   PHP's files belong to another user; it then needs credentials that a
   request cannot ask for. The plugin requires direct access to the file
@@ -229,7 +247,12 @@ files:
 
 - **WordPress.com** allows plugins on its paid plans only, and its server's
   configuration is not the site's; self-hosted WordPress has neither limit.
-- **Multisite.** Each site of a network has its own archive.
+- **Multisite.** Not supported until groups and institutions come
+  (decision 1): the plugin refuses to be activated on a network. Users,
+  and so their application passwords, are shared by all the sites of a
+  network, and a password made for the Manager on one site would be
+  confined nowhere on the sites where the plugin is not active (decided in
+  [#83](https://github.com/opensheaf/opensheaf.github.io/issues/83)).
 - **Backups and moves.** The archive is a folder: whatever backs up the
   site's files backs it up, and a move of the site moves it. Its base URL
   may change (section 3), but the landing page addresses, which never
@@ -299,7 +322,17 @@ password needs care:
   plugin accepts application passwords only on its own routes (checking
   `rest_get_authenticated_app_password()` in `rest_authentication_errors`).
   Even so it can write the archive, its presentation files included, which
-  is why those are sandboxed (section 4.4).
+  is why those are sandboxed (section 4.4). The Manager writes as that
+  user only, never as an administrator (decided in
+  [#83](https://github.com/opensheaf/opensheaf.github.io/issues/83)): the
+  approval page refuses the Manager's `app_id` to any other user, and
+  refuses a request whose answer goes back to the Manager's origin without
+  the Manager's `app_id` (a Manager taken over asking an administrator for
+  a password that works everywhere); a password for the Manager made by
+  another user, through the REST API or a form posted to the approval
+  page (which makes the password before it checks the request), is revoked
+  when made, and refused everywhere. Deactivating or removing the plugin
+  revokes the Manager's passwords, which nothing would confine any more.
 - **CORS protects nothing here.** WordPress already answers every REST
   route for any origin, with credentials; the plugin answers its routes for
   the Manager's origin, but the password, not CORS, is what protects them,
@@ -549,12 +582,12 @@ who takes over the site, who can then try passphrases offline; the wallet's key
 derivation and the passphrase are what protect it, and the Manager should
 say so when the person chooses it.
 
-## 11. Open questions after the first audit
+## 11. Questions decided after the audits
 
-An audit of the plugin on 11 December 2026, and a second one the same
-day, found bugs, since fixed in opensheaf/wordpress, and four questions of
-design, open in issue
-[#83](https://github.com/opensheaf/opensheaf.github.io/issues/83):
+Two audits of the plugin on 11 December 2026 found bugs, since fixed in
+opensheaf/wordpress, and four questions of design, discussed in issue
+[#83](https://github.com/opensheaf/opensheaf.github.io/issues/83) and
+decided the same day. Each is stated as it was put, then decided:
 
 1. **The default data folder.** The plugin makes `opensheaf-data` next to
    WordPress's folder, and refuses a data folder below WordPress's folder,
@@ -567,7 +600,10 @@ design, open in issue
    honour. Options: no default (the administrator chooses the folder, and
    the self-check fetches a test file over HTTP to see that it is not
    served); files stored under names that can never run (each segment
-   encoded, the logical names kept in an index); or both.
+   encoded, the logical names kept in an index); or both. **Decided:
+   both** (section 4.4). There is no default data folder; one chosen is
+   looked for over HTTP; the names are encoded reversibly (dots `~2e`,
+   tildes `~7e`), which needs no index.
 2. **Multisite.** Section 4.7 says each site of a network has its own
    archive. The plugin has one default data folder for every site, and the
    data folder is a setting of each site, which a site's administrator can
@@ -581,12 +617,15 @@ design, open in issue
    revokes the Manager's passwords; on a network, the options are to
    require the plugin network-activated, or to make the passwords on a
    site of their own (an app_id per site, refused on the others).
+   **Decided: left out** until groups and institutions come (section 4.7):
+   the plugin refuses to be activated on a network.
 3. **File systems that fold case.** Section 4.6 says the plugin refuses
    such a host. The plugin now keeps names apart instead: a name that the
    disk holds under another is refused, and files are served under their
    own names only. Whether to refuse the host anyway (an archive copied
    from it to a host that does not fold case is the same; one copied the
-   other way may not fit) is open.
+   other way may not fit) is open. **Decided: such a host is accepted**,
+   with names kept apart by the plugin (section 4.6).
 4. **Administrators' passwords.** An application password is kept to the
    plugin's routes when its user's only role is *OpenSheaf Manager*, or
    when it was made for the Manager's `app_id`. The second depends on the
@@ -595,3 +634,4 @@ design, open in issue
    that works everywhere. Options: refuse an authorisation request that
    comes back to a Manager's origin without the Manager's `app_id`; accept
    only the user made for the Manager, never an administrator; or both.
+   **Decided: both** (section 5.2).
