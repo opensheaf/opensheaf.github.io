@@ -1,6 +1,6 @@
 # A WordPress plugin for OpenSheaf
 
-*Working paper, draft of 10 December 2026. Non-normative: ideas and
+*Working paper, draft of 11 December 2026. Non-normative: ideas and
 positions, not decisions. Many researchers, groups and small societies
 already run a WordPress site. This paper asks what a WordPress plugin can do
 for OpenSheaf: host an archive on the site, write it, present papers and
@@ -548,3 +548,42 @@ An encrypted wallet on the site (decision 3) leaves its ciphertext to anyone
 who takes over the site, who can then try passphrases offline; the wallet's key
 derivation and the passphrase are what protect it, and the Manager should
 say so when the person chooses it.
+
+## 11. Open questions after the first audit
+
+An audit of the plugin on 11 December 2026 found bugs, since fixed in
+opensheaf/wordpress, and four questions of design, open in issue
+[#83](https://github.com/opensheaf/opensheaf.github.io/issues/83):
+
+1. **The default data folder.** The plugin makes `opensheaf-data` next to
+   WordPress's folder, and refuses a data folder below WordPress's folder,
+   its content folder or the document root. On shared hosting a second
+   domain often lives inside the main site's folder
+   (`public_html/addon.example/`): the data folder then lands in the main
+   site's web root, where the web server serves it and may run a file of a
+   deposit named `run.php`, or obey its `.htaccess`. The plugin writes a
+   deny-all `.htaccess` and `web.config` there, which only some servers
+   honour. Options: no default (the administrator chooses the folder, and
+   the self-check fetches a test file over HTTP to see that it is not
+   served); files stored under names that can never run (each segment
+   encoded, the logical names kept in an index); or both.
+2. **Multisite.** Section 4.7 says each site of a network has its own
+   archive. The plugin has one default data folder for every site, and the
+   data folder is a setting of each site, which a site's administrator can
+   point at another site's archive. Options: the site's id in the default
+   folder, and the setting kept to the network's super administrators; or
+   multisite left out until groups and institutions come (decision 1).
+3. **File systems that fold case.** Section 4.6 says the plugin refuses
+   such a host. The plugin now keeps names apart instead: a name that the
+   disk holds under another is refused, and files are served under their
+   own names only. Whether to refuse the host anyway (an archive copied
+   from it to a host that does not fold case is the same; one copied the
+   other way may not fit) is open.
+4. **Administrators' passwords.** An application password is kept to the
+   plugin's routes when its user's only role is *OpenSheaf Manager*, or
+   when it was made for the Manager's `app_id`. The second depends on the
+   page that asks for the password: a Manager that was taken over could
+   ask an administrator for a password without that `app_id`, and get one
+   that works everywhere. Options: refuse an authorisation request that
+   comes back to a Manager's origin without the Manager's `app_id`; accept
+   only the user made for the Manager, never an administrator; or both.
