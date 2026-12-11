@@ -551,8 +551,9 @@ say so when the person chooses it.
 
 ## 11. Open questions after the first audit
 
-An audit of the plugin on 11 December 2026 found bugs, since fixed in
-opensheaf/wordpress, and four questions of design, open in issue
+An audit of the plugin on 11 December 2026, and a second one the same
+day, found bugs, since fixed in opensheaf/wordpress, and four questions of
+design, open in issue
 [#83](https://github.com/opensheaf/opensheaf.github.io/issues/83):
 
 1. **The default data folder.** The plugin makes `opensheaf-data` next to
@@ -572,7 +573,14 @@ opensheaf/wordpress, and four questions of design, open in issue
    data folder is a setting of each site, which a site's administrator can
    point at another site's archive. Options: the site's id in the default
    folder, and the setting kept to the network's super administrators; or
-   multisite left out until groups and institutions come (decision 1).
+   multisite left out until groups and institutions come (decision 1). A
+   second audit found a third side: application passwords belong to users,
+   who are shared by the network, so a password made for the Manager on
+   one site works on every site of the network where the plugin is not
+   active, and is confined nowhere there. Deactivating the plugin now
+   revokes the Manager's passwords; on a network, the options are to
+   require the plugin network-activated, or to make the passwords on a
+   site of their own (an app_id per site, refused on the others).
 3. **File systems that fold case.** Section 4.6 says the plugin refuses
    such a host. The plugin now keeps names apart instead: a name that the
    disk holds under another is refused, and files are served under their
