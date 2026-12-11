@@ -338,16 +338,25 @@ password needs care:
   the Manager's origin, but the password, not CORS, is what protects them,
   since it works from any client outside a browser.
 - **Getting it.** The Manager asks for it through WordPress's own flow
-  (`wp-admin/authorize-application.php`, with the Manager's address as
-  `success_url`), which returns the user's login and the password in the
-  query string; the Manager takes them out of its address at once, and
-  accepts them only for the site the tab asked to connect. The query
-  string still travels to the Manager's host in the request for the page,
+  (`wp-admin/authorize-application.php`), which returns the user's login
+  and the password in the query string of its `success_url`. That query
+  string would travel to the Manager's host in the request for the page,
   where the host's logs may keep it (GitHub Pages and its CDN, for
-  `manager.opensheaf.org`). A service worker of the Manager could answer
-  that request from its cache, so that it never leaves the browser; or the
-  person could copy the password from WordPress's page instead (no
-  `success_url`). Which is still open.
+  `manager.opensheaf.org`). So the `success_url` is the plugin's route
+  `opensheaf/v1/connect` on the site itself, with the Manager's address as
+  `to`: it answers with a redirect to the Manager carrying the login and
+  the password in the fragment, which a browser never sends to a server.
+  Only the site's own log sees them, that of the site that made them. The
+  route redirects only to the Manager's origins, lest it carry passwords
+  anywhere else, and with `Referrer-Policy: no-referrer`; the approval page
+  refuses a request from the Manager whose `success_url` does not go
+  through it, and the Manager refuses a password found in its query
+  string. The Manager takes the answer out of its address at once, and
+  accepts it only for the site the tab asked to connect. (Other options
+  weighed: replacing the password as soon as it arrives, which a logged
+  one would then not outlive; a service worker answering from its cache,
+  which a first visit or a hard reload bypasses; the password copied by
+  hand.)
 - **Keeping it.** As the GitHub token now: in the tab's `sessionStorage`
   at most, never in the browser's lasting storage, and forgotten at
   sign-out, when the Manager also revokes it
